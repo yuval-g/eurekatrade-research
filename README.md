@@ -1,42 +1,46 @@
-# EurekaTrade research portfolio
+# EurekaTrade research
 
-> This portfolio is an AI-generated summary of research from the full EurekaTrade project.
+Selected forecasting experiments and evaluation methods from EurekaTrade, an independent quantitative research platform. The central result came from testing a promising finding on a wider panel. **Simple baselines beat TimesFM 3 on the 11-equity historical comparison.**
 
-**Can an AI model beat a simple stock forecast?** It looked promising on two stocks. When we tested 11 stocks, simpler methods made smaller errors.
+## Where the result changed
 
-We tested forecasts for **1, 5, and 20 trading days** ahead. These results come from past market data and measure how far the forecasts missed.
+TimesFM 3 had the lowest five-session point error on the initial MU and CLRO comparison. The wider walk-forward panel favored historical drift at one and twenty sessions and damped ETS at five. On that panel, **ETS had 2.6% less five-session MAE than unchanged price and about 10% less than TimesFM 3 with market inputs.**
 
-## What won?
+![Five-session forecasting error across 11 equities. Unchanged price equals 100. ETS scored 97.4, historical drift 99.0, TimesFM 3 with joint ETF targets 106.5, and TimesFM 3 with market inputs 108.2. Lower is better.](figures/five-day-errors.png)
 
-![Dot chart of five-day forecast errors across eleven stocks. Damped ETS scored 97.4, historical drift 99.0, TimesFM 3 with joint ETF forecasts 106.5, and TimesFM 3 with market data 108.2. The unchanged-price baseline is 100. Lower is better.](figures/five-day-errors.png)
-
-**How to read the scores.** A score of **100** matches a forecast that the price stays the same. **97.4** means **2.6% less error**. Each stock counts equally.
-
-| Forecast method | 1 day | 5 days | 20 days |
+| Forecast method | 1 session | 5 sessions | 20 sessions |
 | --- | ---: | ---: | ---: |
-| Price stays the same | 100.0 | 100.0 | 100.0 |
-| Historical drift | **97.1** | 99.0 | **94.9** |
-| Damped smoothing (ETS) | 98.8 | **97.4** | 95.8 |
-| TimesFM 3 with market data | 105.8 | 108.2 | 121.7 |
-| TimesFM 3 forecasting the stock and ETFs together | 108.4 | 106.5 | 121.2 |
+| Unchanged price | 1.000 | 1.000 | 1.000 |
+| Historical drift | **0.971** | 0.990 | **0.949** |
+| Damped ETS | 0.988 | **0.974** | 0.958 |
+| TimesFM 3 with market inputs | 1.058 | 1.082 | 1.217 |
+| TimesFM 3 with joint ETF targets | 1.084 | 1.065 | 1.212 |
 
-**Historical drift** extends the stock's average past move. **Damped smoothing** follows a recent trend, then lets that trend fade. **ETFs** are funds that can track groups of stocks. TimesFM 3 is an AI model that forecasts values over time.
+Scores are **baseline-normalized mean absolute error (MAE)** in cumulative log-return space. We divide each method's MAE by unchanged-price MAE on the same equity and horizon, then give each equity equal weight. The table uses a 1.000 baseline and the chart multiplies that ratio by 100. Lower is better.
 
-## What changed after the test?
+The panel used 192-session windows and forecast origins ten sessions apart. Removing YDDL, which had five origins versus 19 for the other equities, changed the one- and twenty-session winners. These exploratory results measure forecast error on retrospective data. A prospective confirmation remains open. [Experiment report](EXPERIMENTS.md#2-expand-to-11-equities)
 
-- **We kept simple forecasts in the next test.** They gave the AI model a stronger baseline to beat.
-- **We checked what the model could know on each date.** A list of related companies made later can change what an old forecast appears to know.
-- **We counted training updates.** Ten passes through the data led to just ten updates to the model's internal numbers.
-- **We set the testing rules before opening new results.** A later tool checks data dates and locks the model choice before the final test. A completed test on new market data is still open.
+## Reproduce the rankings
 
-[See the experiments and how the checks work](EXPERIMENTS.md)
-
-## Try it in Python
-
-**TimesFM 3 was used in the original research.** This Python example only scores made-up forecasts. It shows how a forecast can win the practice round and lose the final test.
+From the repository root, run these commands with Python 3.10 or newer.
 
 ```bash
-python3 evaluation_example.py
+python3 reproduce_panel.py
+python3 reproduce_panel.py --exclude YDDL
 ```
 
-The example runs with standard Python and can be read on its own. [Open the example](evaluation_example.py)
+The script rebuilds the point-error rankings from **real, retained benchmark results**. The CSV contains one row per method and equity, with a forecast count and three normalized MAEs. The replay starts at the equity-level scores. Original inference, forecasts at individual dates, and raw market captures remain in the private project. [Artifact scope and provenance](artifacts/README.md)
+
+| Artifact | What it shows |
+| --- | --- |
+| [Experiment report](EXPERIMENTS.md) | Input ablations, model comparisons, failure analysis, blend results, and the later evaluation protocol |
+| [Benchmark scores and replay](reproduce_panel.py) | Equal-equity aggregation and sensitivity to the shortest history |
+| [Original comparison code excerpt](comparison_excerpt.py) | Matured-label selection, a horizon gap before interval calibration, and a paired circular block bootstrap |
+| [Regression tests](tests/test_research_artifacts.py) | Ranking checks, common sample coverage, temporal boundaries, and paired resampling |
+| [Synthetic scoring demo](evaluation_example.py) | A separate practice-to-test example with made-up forecasts. TimesFM 3 was run in the original research. |
+
+## Research-agent direction
+
+The [proposed environment](EXPERIMENTS.md#6-proposed-research-agent-environment) gives an agent a point-in-time dataset, a limited trial budget, and tools to test a forecasting hypothesis against fixed baselines. A verifier would audit input availability, enforce the budget, and score frozen submissions against hidden outcomes. The agent environment is a proposal.
+
+*Documentation prepared with AI assistance.*
