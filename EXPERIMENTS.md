@@ -1,31 +1,81 @@
-# Forecast experiments and evaluation design
+# How we tested the forecasts
 
-## From two stocks to a panel
+We started with two stocks, expanded to 11, and used what we learned to design a harder test. The market experiments below were run in November 2026.
 
-**CLRO input ablation.** Ten historical forecast origins shared a 512-session context and 1-, 5-, and 20-session horizons. TimesFM 3 took closing price, target OHLCV, broad-market inputs, comparison-stock returns, or jointly forecast related targets. At five sessions, the comparison-stock variant reached an error ratio of 0.869 against unchanged price. The ETF/VIX configuration was nearly identical at 0.871. The small difference offered weak evidence for adding the extra equity channels.
+## 1. Start with two stocks
 
-**MU graph-snapshot rerun.** A fixed screen rule picked the first eligible issuer with retained sector and industry neighbors. Two graph snapshots produced different peer sets. The dates, model settings, and overlapping market observations matched, and the ETF/VIX control reproduced its five-session ratio of 0.945 exactly. Joint forecasting moved from 0.954 to 0.941 as peer membership changed. ETF/VIX retained lower quantile loss on the fresh snapshot. Both snapshots were selected retrospectively for the historical origins, so the test isolates input sensitivity and leaves point-in-time peer value open.
+We tested TimesFM 3 with different inputs. On ClearOne (CLRO), we changed the data fed to the model. On Micron (MU), we also changed the list of related stocks.
 
-**MU and CLRO model comparison.** Fifteen alternative model configurations were compared with TimesFM 3 and four simple baselines at shared origins within each stock. The comparison included Timestral, Chronos, tree and linear models, ARIMA, ETS, TFT, DeepAR, and N-HiTS. TimesFM had the lowest five-session point error on both stocks. Its ratios were 0.941 on MU and 0.869 on CLRO. The paired block-bootstrap intervals for both included 1.0, and the winners were chosen after inspecting many configurations. A separate rerun tested per-window normalization for TFT, DeepAR, and N-HiTS after the initial one-scale fits showed large errors. The normalization comparison reused the same inspected sample.
+| Test | Five-day error score | What we learned |
+| --- | ---: | --- |
+| CLRO with related stocks | 86.9 | Market data alone scored 87.1. Adding related stocks barely changed the result. |
+| MU forecasting the stock and ETFs together | 95.4 → 94.1 | The score changed when we updated the list of related stocks. |
+| MU with ETFs and VIX | 94.5 → 94.5 | This forecast used the same inputs both times. Its score stayed the same. VIX tracks how much the market expects prices to move. |
 
-**Eleven-stock benchmark.** The panel used 192 sessions of context and a forecast origin every ten sessions. The 20-session outcomes therefore overlapped. Market inputs were target OHLCV, SPY, IWM, QQQ, and VIX. Current news was excluded from the historical forecasts. Smoothing led five-session point error with a ratio of 0.974, while historical drift led five-session quantile loss with a ratio of 0.995. Removing the shortest series left ETS first at five sessions and changed the leaders at one and twenty sessions. The US equity sample, short histories, retrospective adjusted data and unknown pretraining overlap limit how far these comparisons generalize.
+**100 means the same error as “price stays the same.” Lower is better.**
 
-**Training and blending diagnostics.** The panel's 192-observation neural fits produced 109 overlapping windows with a 64-session encoder and 20-session decoder. With a batch size of 64 and the incomplete batch dropped, ten epochs resulted in ten optimizer updates. The five-session tree models had 83 matured training rows for 37 features. A follow-up tried six fixed blends on the inspected panel, each with 90% ETS and 10% of another model in cumulative log-return space. Extra Trees and N-HiTS reduced five-session MAE relative to ETS by about 0.61% and 0.44%, respectively. Those small observed gains motivate a frozen test on new data.
+CLRO had **10** forecast dates and MU had **34**. Both used up to 512 past trading days for each forecast. The MU rerun kept the forecast dates and model settings fixed. Both lists of related stocks came from a later date than the forecasts being replayed, so this checked how the inputs changed the result. The value of those lists in a real-time test is still open.
 
-**News-informed forward run.** Fifty-five checked articles supplied candidate connections for the eleven stocks. Each retained connection carried the source version and exact text evidence. Supplier and partnership announcements, analyst coverage, and editorial comparisons had distinct labels. The selected links added numerical price-history channels when the model supported them. The price cutoff was October 30, 2026, and the news and input set were fixed during the November 2 session. Issuance uses the latter timing. Forward accuracy remains unscored.
+We compared 15 other model setups, including Chronos, Timestral, tree models, and statistical models. TimesFM 3 had the smallest five-day error on both stocks. The uncertainty around both scores was wide enough that unchanged price could still be just as good.
 
-## From benchmark to verifier
+## 2. Test more stocks
 
-The retrospective benchmark exposed three ways to overstate a result. A current graph can silently change historical peer membership. A prediction target can cross a split boundary before its outcome is available. Screening many configurations can turn small differences into apparent winners. The later evaluation workflow addresses each directly.
+We tested **11 US stocks**, using 192 past trading days at a time. We made a new forecast every 10 trading days, so some 20-day forecasts covered the same dates. We lined up prices, trading volume, and market data with the dates we were replaying. We kept current news out of this test.
 
-1. **Build the case at an explicit cutoff.** Fix the stock, horizon, and independently supplied exchange calendar. Check when each input became available. Retain the graph version, concrete exclusions, and source and request hashes. Keep outcomes in a separate artifact.
-2. **Freeze the selection.** Require training labels to mature before validation begins and validation labels before the final window begins. Keep all stocks from a date together and exclude designated held-out stocks from selection. Use only eligible validation cases to select a fixed configuration and a simple benchmark. Preserve their identities, settings, and input hashes in an immutable selection record.
-3. **Score prospectively.** Bind independently issued forecasts and later outcomes to the frozen record and compare on the same stock/date cases. Report coverage along with point error, quantile loss, and interval coverage. Keep paired date blocks together when estimating uncertainty from overlapping horizons. Require a candidate to improve on the simple reference across the reported slices before promoting it.
+| Check | Result |
+| --- | --- |
+| Which method missed by the least? | Historical drift led at 1 and 20 days. Damped smoothing (ETS) led at 5 days. |
+| Which method scored best for the range of possible outcomes at 5 days? | Historical drift. A model can give a better range even if its single best guess is farther off. |
+| What if we drop the stock with the shortest history? | Smoothing still won at 5 days. The winners changed at 1 and 20 days. Ten stocks had 19 forecast dates. The shortest series had 5. |
 
-The historical experiments above predate that stricter protocol. A completed prospective confirmation of the forecast models is still open.
+We scored the average size of each miss, ignoring whether the forecast was too high or too low. We measured the error in **log returns**, a way to measure price changes that lets daily moves add up over time. We compared each method with the unchanged-price forecast for each stock, then averaged the scores across stocks.
 
-## An agent research task built around the verifier
+These results come from a small US sample. We used price history that may have been adjusted after the forecast dates. The AI models' training dates were unknown, so they may have seen some of the same data. The experiments measured forecast error. Trading costs and profits were outside their scope.
 
-One possible next task is to give a research agent a frozen development snapshot and a limited experiment budget. The agent proposes a feature or model change, runs a paired benchmark, attributes failures to the data, training, or evaluation, and submits an evidence-backed decision. A verifier can reject inputs that arrive after the cutoff, check that configurations and references were fixed before final scoring, and trace the decision to retained results. Forecast error is the outcome of this task. A trading environment would additionally need explicit fill assumptions, fees, liquidity, capacity, and portfolio constraints.
+## 3. Find out why results changed
 
-The accompanying [synthetic example](evaluation_example.py) exercises the core cutoff and split rules locally. The historical values are aggregate measurements from EurekaTrade's November 2026 reports.
+| What we checked | What we found |
+| --- | --- |
+| Scale of the input data | Some neural models had large errors. We reran three with their inputs scaled separately for each window of past data. We used the same dates for both runs. |
+| How much training actually happened | A neural model saw 109 overlapping pieces of price history per fit. Only one full group of 64 was used each pass. After 10 passes, the model had updated its settings just 10 times. |
+| How much data the tree models had | The five-day tree models used 83 training examples with known outcomes and 37 input fields. |
+| Whether a small AI add-on helped smoothing | We tried six mixes with 90% smoothing and 10% from another model. Extra Trees cut error by about 0.61% and N-HiTS by 0.44% compared with smoothing alone. We chose those two after seeing the results, so they still need a fresh test. |
+
+## 4. Make forecasts before seeing the outcomes
+
+For a separate run, we read **55 articles** about the 11 stocks. The news helped us choose which related stocks to use. The model then used those stocks' price history. For each link, we kept the exact words and the version of the article they came from.
+
+The price data ended on **October 30, 2026**. We fixed the news and other inputs on **November 2, 2026**. That is the date we use for the forecasts. The forward run has no accuracy score in this portfolio.
+
+## 5. Set the rules for a fair test
+
+The market experiments above came before these stricter checks. The last step still needs a completed test on new market data.
+
+```mermaid
+flowchart TD
+    accTitle: How to test a forecast fairly
+    accDescr: Check what was known at the time, compare methods, lock your choices, and score both methods on later dates.
+    A["Check what was known on each date"] --> B["Compare methods in a practice round"]
+    B --> C["Lock the model and baseline"]
+    C --> D["Score both on later dates"]
+```
+
+| Rule | Why it matters |
+| --- | --- |
+| Record when each input first became available. Skip inputs that arrived too late. | A forecast should use only what someone could know when they made it. |
+| Keep all stocks from the same date together. Use an official trading calendar. | This keeps the sample on a clear timeline, even if one stock is missing data. |
+| Wait until an outcome is known. Keep practice outcomes that arrive during the final test out of model choice. | A five-day forecast takes at least five trading days to check. Its result could arrive after the next round starts. |
+| Keep some stocks out of the practice round. Save the chosen model, the simple baseline, and a record of their exact inputs. | The final test can include unfamiliar stocks, and another person can check what was decided before it began. |
+| Score both methods on the same stocks and dates. Check the size of the misses and how often the real outcome fell inside the expected range. | A fair comparison gives each method the same cases. Keeping nearby dates together helps when their forecast periods overlap. |
+
+## See the idea with made-up data
+
+![Line chart using made-up data for two stocks. The model's error score rises from 7.5 in the practice round to 200 in the final test. Historical drift stays at 35, and unchanged price stays at 100. Lower is better.](figures/practice-vs-final.png)
+
+The model beats historical drift in the practice round. It loses in the final test, where its signal points the wrong way. The example drops late inputs and outcomes that have yet to arrive. [Read or run the Python example](evaluation_example.py)
+
+## A possible task for a research agent
+
+Give an AI research agent a fixed set of past data and a limit on how many experiments it can run. Ask it to propose a change, compare it with a simple forecast on the same cases, and explain where it helped or failed. A separate checker can reject late data and confirm that the model was locked before the final results arrived.
+
+A trading version would also need rules for fees, how much can be bought or sold, and what price an order actually gets.

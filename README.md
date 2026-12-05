@@ -1,33 +1,40 @@
 # EurekaTrade research portfolio
 
-EurekaTrade is a quantitative research project. This case study follows a forecasting question from an encouraging single-stock result through a broader benchmark, failure analysis, and the design of a stricter forward evaluation.
+**Can an AI model beat a simple stock forecast?** It looked promising on two stocks. When we tested 11 stocks, simpler methods made smaller errors.
 
-## What the experiments found
+We tested forecasts for **1, 5, and 20 trading days** ahead. These results come from past market data and measure how far the forecasts missed.
 
-The first TimesFM 3 trials on CLRO and MU showed lower five-session error than an unchanged-price forecast on those historical samples. On an eleven-stock panel, historical drift had the lowest average point error at one and twenty sessions. Damped exponential smoothing (ETS) led at five. TimesFM 3 with joint ETF targets beat its market-input variant at five sessions, while ETS beat both.
+## What won?
 
-| Selected methods | 1 session | 5 sessions | 20 sessions |
+![Dot chart of five-day forecast errors across eleven stocks. Damped ETS scored 97.4, historical drift 99.0, TimesFM 3 with joint ETF forecasts 106.5, and TimesFM 3 with market data 108.2. The unchanged-price baseline is 100. Lower is better.](figures/five-day-errors.png)
+
+**How to read the scores.** A score of **100** matches a forecast that the price stays the same. **97.4** means **2.6% less error**. Each stock counts equally.
+
+| Forecast method | 1 day | 5 days | 20 days |
 | --- | ---: | ---: | ---: |
-| Unchanged price | 1.000 | 1.000 | 1.000 |
-| Historical drift | **0.971** | 0.990 | **0.949** |
-| Damped ETS | 0.988 | **0.974** | 0.958 |
-| TimesFM 3 with market inputs | 1.058 | 1.082 | 1.217 |
-| TimesFM 3 with joint ETF targets | 1.084 | 1.065 | 1.212 |
+| Price stays the same | 100.0 | 100.0 | 100.0 |
+| Historical drift | **97.1** | 99.0 | **94.9** |
+| Damped smoothing (ETS) | 98.8 | **97.4** | 95.8 |
+| TimesFM 3 with market data | 105.8 | 108.2 | 121.7 |
+| TimesFM 3 forecasting the stock and ETFs together | 108.4 | 106.5 | 121.2 |
 
-Each number is mean absolute cumulative log-return error divided by unchanged-price error for each stock, then averaged with equal stock weight. Lower is better. Ten stocks had 19 historical forecast dates each and one had five. Removing that shorter series changed the one- and twenty-session winners. These are exploratory forecast-error results from November 2026. Trading performance was outside the evaluation.
+**Historical drift** extends the stock's average past move. **Damped smoothing** follows a recent trend, then lets that trend fade. **ETFs** are funds that can track groups of stocks. TimesFM 3 is an AI model that forecasts values over time.
 
-## How the evidence changed the evaluation
+## What changed after the test?
 
-- **Trace the failure to the inputs or the fit.** A graph-snapshot rerun changed peer membership while keeping shared market observations and forecast dates fixed. In a separate diagnostic, logs showed that ten neural training epochs meant only ten optimizer updates per fit.
-- **Keep a strong baseline in the final test.** The wider panel kept historical drift and ETS in contention. A follow-up freeze-and-score workflow requires explicit source availability, purges labels that cross split boundaries, and records the chosen configuration before opening final outcomes.
-- **Keep forward forecasts auditable.** A separate run used timestamped news to select related price series. It retained source versions and input hashes. The forward forecasts remain unscored in this case study.
+- **We kept simple forecasts in the next test.** They gave the AI model a stronger baseline to beat.
+- **We checked what the model could know on each date.** A list of related companies made later can change what an old forecast appears to know.
+- **We counted training updates.** Ten passes through the data led to just ten updates to the model's internal numbers.
+- **We set the testing rules before opening new results.** A later tool checks data dates and locks the model choice before the final test. A completed test on new market data is still open.
 
-[Experiment notes and evaluation design](EXPERIMENTS.md) · [Runnable Python example](evaluation_example.py)
+[See the experiments and how the checks work](EXPERIMENTS.md)
 
-## Run the example
+## Try it in Python
+
+This short example uses **made-up data**. Watch a model win the practice round and lose the final test.
 
 ```bash
 python3 evaluation_example.py
 ```
 
-The standard-library example uses synthetic data to show a candidate winning on validation and losing after a regime change. It exposes how late inputs and immature labels are excluded, how equal-stock scores are computed, and which candidate and baseline were selected before final scoring. The numerical results above come from the historical experiments. The example is a standalone demonstration of the evaluation logic.
+The example runs with standard Python and can be read on its own. [Open the example](evaluation_example.py)

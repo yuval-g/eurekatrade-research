@@ -1,4 +1,4 @@
-"""Show forecast selection and final scoring on a synthetic two-stock panel."""
+"""Pick a forecast, then test it on later dates using made-up data."""
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -21,9 +21,9 @@ class ForecastCase:
 def split_cases(
     cases: Iterable[ForecastCase], *, test_start: int, score_at: int
 ) -> tuple[list[ForecastCase], list[ForecastCase], Counter[str]]:
-    """Use integer session times and purge validation outcomes that reach the final period."""
+    """Keep cases whose inputs and results arrived in time for each round."""
     if score_at < test_start:
-        raise ValueError("The scoring cutoff must reach the final period")
+        raise ValueError("The scoring date must be on or after the start of the final test")
 
     validation, final = [], []
     excluded = Counter()
@@ -34,32 +34,32 @@ def split_cases(
             raise ValueError(f"Duplicate forecast case {key}")
         seen.add(key)
         if case.outcome_available_at <= case.origin:
-            raise ValueError(f"Outcome must become available after its origin for {key}")
+            raise ValueError(f"The actual result must arrive after the forecast date for {key}")
 
         if case.latest_input_at > case.origin:
-            excluded["input became available after forecast origin"] += 1
+            excluded["an input arrived after the forecast date"] += 1
         elif case.origin < test_start:
             if case.outcome_available_at < test_start:
                 validation.append(case)
             else:
-                excluded["validation outcome crossed the split"] += 1
+                excluded["the practice result arrived during or after the final test"] += 1
         elif case.outcome_available_at <= score_at:
             final.append(case)
         else:
-            excluded["final outcome was still pending"] += 1
+            excluded["the final result had yet to arrive"] += 1
 
     return validation, final, excluded
 
 
 def score_methods(cases: Iterable[ForecastCase]) -> dict[str, float]:
-    """Compute per-stock MAE ratios on paired rows and weight each stock equally."""
+    """Measure forecast misses on the same dates and give each stock equal weight."""
     by_stock = defaultdict(list)
     for case in cases:
         if not all(isfinite(value) for value in (case.actual, case.drift, case.model)):
-            raise ValueError("Paired scoring requires finite forecasts and outcomes")
+            raise ValueError("Every forecast and actual result must be a finite number")
         by_stock[case.stock].append(case)
     if not by_stock:
-        raise ValueError("The evaluation window has no eligible cases")
+        raise ValueError("This round has no forecasts we can score")
 
     forecasts = {
         "unchanged": lambda case: 0.0,
@@ -71,7 +71,7 @@ def score_methods(cases: Iterable[ForecastCase]) -> dict[str, float]:
     for stock, rows in by_stock.items():
         unchanged_mae = mean(abs(case.actual) for case in rows)
         if unchanged_mae == 0:
-            raise ValueError(f"Unchanged-price MAE is zero for {stock}")
+            raise ValueError(f"The price-stays-the-same forecast has zero error for {stock}")
         for method, predict in forecasts.items():
             mae = mean(abs(case.actual - predict(case)) for case in rows)
             ratios[method].append(mae / unchanged_mae)
@@ -82,7 +82,7 @@ def score_methods(cases: Iterable[ForecastCase]) -> dict[str, float]:
 def synthetic_cases() -> Iterable[ForecastCase]:
     for stock, trend in (("A", 0.010), ("B", -0.008)):
         for origin in range(1, 13):
-            # The model signal reverses in the final period of this fixture.
+            # In this made-up example, the model starts guessing in the wrong direction.
             synthetic_signal = trend if origin < 8 else -trend
             yield ForecastCase(
                 stock=stock,
@@ -101,19 +101,29 @@ def main() -> None:
     candidate = min(("half model, half drift", "model"), key=validation_scores.__getitem__)
     baseline = min(("unchanged", "drift"), key=validation_scores.__getitem__)
 
-    # The selected names are fixed before final outcomes are scored.
+    # Lock in both methods before looking at the final scores.
     final_scores = score_methods(final)
-    print(f"Eligible paired cases  validation={len(validation)}  final={len(final)}")
+    names = {
+        "unchanged": "Price stays the same",
+        "drift": "Historical drift",
+        "half model, half drift": "Half model, half drift",
+        "model": "Forecast model",
+    }
+
+    print("Forecast test with made-up data")
+    print(f"Forecasts scored  |  Practice round {len(validation)}  |  Final test {len(final)}")
     for reason, count in sorted(excluded.items()):
-        print(f"Excluded {count} cases where {reason}")
-    print("MAE divided by unchanged-price MAE  |  lower is better")
-    print(f"{'Frozen method':<26} {'Validation':>10} {'Final':>10}")
+        print(f"Skipped {count} forecasts because {reason}.")
+    print("\nError score  |  100 matches unchanged price  |  Lower is better")
+    print(f"{'Forecast method':<26} {'Practice round':>14} {'Final test':>12}")
     for method in dict.fromkeys((candidate, baseline, "unchanged")):
-        print(f"{method:<26} {validation_scores[method]:>10.3f} {final_scores[method]:>10.3f}")
+        practice_error = 100 * validation_scores[method]
+        final_error = 100 * final_scores[method]
+        print(f"{names[method]:<26} {practice_error:>14.1f} {final_error:>12.1f}")
     if final_scores[candidate] >= final_scores[baseline]:
-        print("The selected candidate failed to beat the selected simple baseline in the final period.")
+        print("\nThe model we picked in practice could not beat the simple forecast in the final test.")
     else:
-        print("The selected candidate had lower final-period error in this synthetic fixture.")
+        print("\nThe model we picked in practice scored better than the simple forecast in the final test.")
 
 
 if __name__ == "__main__":
