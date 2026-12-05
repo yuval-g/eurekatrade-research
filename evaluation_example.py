@@ -1,4 +1,4 @@
-"""Pick a forecast, then test it on later dates using made-up data."""
+"""Show how to score made-up forecasts. The original research used TimesFM 3."""
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -107,10 +107,11 @@ def main() -> None:
         "unchanged": "Price stays the same",
         "drift": "Historical drift",
         "half model, half drift": "Half model, half drift",
-        "model": "Forecast model",
+        "model": "Made-up model forecast",
     }
 
-    print("Forecast test with made-up data")
+    print("Forecast scoring demo with made-up data")
+    print("The original research ran TimesFM 3. This demo only scores made-up forecasts.")
     print(f"Forecasts scored  |  Practice round {len(validation)}  |  Final test {len(final)}")
     for reason, count in sorted(excluded.items()):
         print(f"Skipped {count} forecasts because {reason}.")

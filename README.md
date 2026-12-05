@@ -33,7 +33,7 @@ We tested forecasts for **1, 5, and 20 trading days** ahead. These results come 
 
 ## Try it in Python
 
-This short example uses **made-up data**. Watch a model win the practice round and lose the final test.
+**TimesFM 3 was used in the original research.** This Python example only scores made-up forecasts. It shows how a forecast can win the practice round and lose the final test.
 
 ```bash
 python3 evaluation_example.py

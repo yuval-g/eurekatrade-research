@@ -70,9 +70,11 @@ flowchart TD
 
 ## See the idea with made-up data
 
-![Line chart using made-up data for two stocks. The model's error score rises from 7.5 in the practice round to 200 in the final test. Historical drift stays at 35, and unchanged price stays at 100. Lower is better.](figures/practice-vs-final.png)
+TimesFM 3 was run in the original market experiments above. The chart and Python script in this section use only made-up forecasts to show how the scoring works.
 
-The model beats historical drift in the practice round. It loses in the final test, where its signal points the wrong way. The example drops late inputs and outcomes that have yet to arrive. [Read or run the Python example](evaluation_example.py)
+![Line chart using made-up data for two stocks. The made-up model forecast's error score rises from 7.5 in the practice round to 200 in the final test. Historical drift stays at 35, and unchanged price stays at 100. Lower is better.](figures/practice-vs-final.png)
+
+The made-up model forecast beats historical drift in the practice round. It loses in the final test, where it points the wrong way. The example drops late inputs and outcomes that have yet to arrive. [Read or run the Python example](evaluation_example.py)
 
 ## A possible task for a research agent
 
