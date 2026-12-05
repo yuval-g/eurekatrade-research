@@ -1,5 +1,7 @@
 # EurekaTrade research portfolio
 
+> This portfolio is an AI-generated summary of research from the full EurekaTrade project.
+
 **Can an AI model beat a simple stock forecast?** It looked promising on two stocks. When we tested 11 stocks, simpler methods made smaller errors.
 
 We tested forecasts for **1, 5, and 20 trading days** ahead. These results come from past market data and measure how far the forecasts missed.
