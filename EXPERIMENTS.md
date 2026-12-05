@@ -1,0 +1,31 @@
+# Forecast experiments and evaluation design
+
+## From two stocks to a panel
+
+**CLRO input ablation.** Ten historical forecast origins shared a 512-session context and 1-, 5-, and 20-session horizons. TimesFM 3 took closing price, target OHLCV, broad-market inputs, comparison-stock returns, or jointly forecast related targets. At five sessions, the comparison-stock variant reached an error ratio of 0.869 against unchanged price. The ETF/VIX configuration was nearly identical at 0.871. The small difference offered weak evidence for adding the extra equity channels.
+
+**MU graph-snapshot rerun.** A fixed screen rule picked the first eligible issuer with retained sector and industry neighbors. Two graph snapshots produced different peer sets. The dates, model settings, and overlapping market observations matched, and the ETF/VIX control reproduced its five-session ratio of 0.945 exactly. Joint forecasting moved from 0.954 to 0.941 as peer membership changed. ETF/VIX retained lower quantile loss on the fresh snapshot. Both snapshots were selected retrospectively for the historical origins, so the test isolates input sensitivity and leaves point-in-time peer value open.
+
+**MU and CLRO model comparison.** Fifteen alternative model configurations were compared with TimesFM 3 and four simple baselines at shared origins within each stock. The comparison included Timestral, Chronos, tree and linear models, ARIMA, ETS, TFT, DeepAR, and N-HiTS. TimesFM had the lowest five-session point error on both stocks. Its ratios were 0.941 on MU and 0.869 on CLRO. The paired block-bootstrap intervals for both included 1.0, and the winners were chosen after inspecting many configurations. A separate rerun tested per-window normalization for TFT, DeepAR, and N-HiTS after the initial one-scale fits showed large errors. The normalization comparison reused the same inspected sample.
+
+**Eleven-stock benchmark.** The panel used 192 sessions of context and a forecast origin every ten sessions. The 20-session outcomes therefore overlapped. Market inputs were target OHLCV, SPY, IWM, QQQ, and VIX. Current news was excluded from the historical forecasts. Smoothing led five-session point error with a ratio of 0.974, while historical drift led five-session quantile loss with a ratio of 0.995. Removing the shortest series left ETS first at five sessions and changed the leaders at one and twenty sessions. The US equity sample, short histories, retrospective adjusted data and unknown pretraining overlap limit how far these comparisons generalize.
+
+**Training and blending diagnostics.** The panel's 192-observation neural fits produced 109 overlapping windows with a 64-session encoder and 20-session decoder. With a batch size of 64 and the incomplete batch dropped, ten epochs resulted in ten optimizer updates. The five-session tree models had 83 matured training rows for 37 features. A follow-up tried six fixed blends on the inspected panel, each with 90% ETS and 10% of another model in cumulative log-return space. Extra Trees and N-HiTS reduced five-session MAE relative to ETS by about 0.61% and 0.44%, respectively. Those small observed gains motivate a frozen test on new data.
+
+**News-informed forward run.** Fifty-five checked articles supplied candidate connections for the eleven stocks. Each retained connection carried the source version and exact text evidence. Supplier and partnership announcements, analyst coverage, and editorial comparisons had distinct labels. The selected links added numerical price-history channels when the model supported them. The price cutoff was October 30, 2026, and the news and input set were fixed during the November 2 session. Issuance uses the latter timing. Forward accuracy remains unscored.
+
+## From benchmark to verifier
+
+The retrospective benchmark exposed three ways to overstate a result. A current graph can silently change historical peer membership. A prediction target can cross a split boundary before its outcome is available. Screening many configurations can turn small differences into apparent winners. The later evaluation workflow addresses each directly.
+
+1. **Build the case at an explicit cutoff.** Fix the stock, horizon, and independently supplied exchange calendar. Check when each input became available. Retain the graph version, concrete exclusions, and source and request hashes. Keep outcomes in a separate artifact.
+2. **Freeze the selection.** Require training labels to mature before validation begins and validation labels before the final window begins. Keep all stocks from a date together and exclude designated held-out stocks from selection. Use only eligible validation cases to select a fixed configuration and a simple benchmark. Preserve their identities, settings, and input hashes in an immutable selection record.
+3. **Score prospectively.** Bind independently issued forecasts and later outcomes to the frozen record and compare on the same stock/date cases. Report coverage along with point error, quantile loss, and interval coverage. Keep paired date blocks together when estimating uncertainty from overlapping horizons. Require a candidate to improve on the simple reference across the reported slices before promoting it.
+
+The historical experiments above predate that stricter protocol. A completed prospective confirmation of the forecast models is still open.
+
+## An agent research task built around the verifier
+
+One possible next task is to give a research agent a frozen development snapshot and a limited experiment budget. The agent proposes a feature or model change, runs a paired benchmark, attributes failures to the data, training, or evaluation, and submits an evidence-backed decision. A verifier can reject inputs that arrive after the cutoff, check that configurations and references were fixed before final scoring, and trace the decision to retained results. Forecast error is the outcome of this task. A trading environment would additionally need explicit fill assumptions, fees, liquidity, capacity, and portfolio constraints.
+
+The accompanying [synthetic example](evaluation_example.py) exercises the core cutoff and split rules locally. The historical values are aggregate measurements from EurekaTrade's November 2026 reports.
